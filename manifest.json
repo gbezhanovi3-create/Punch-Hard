@@ -1,17 +1,42 @@
 {
+  "id": "./",
   "name": "Punch Hard",
   "short_name": "Punch Hard",
   "description": "Punch as hard as you can",
-  "start_url": "/",
+  "lang": "ka",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "portrait",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#14163a",
+  "theme_color": "#14163a",
+  "categories": [
+    "games"
+  ],
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/809/809427.png",
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
