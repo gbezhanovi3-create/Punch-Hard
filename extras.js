@@ -1,0 +1,49 @@
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+P.hook=[...P.hit];P.hook.splice(14,4,.3,1.6,.75,1.62);P.upper=[...P.hit];P.upper.splice(14,4,.3,1.25,.66,1.85);
+let kind='hit',zoom=0,cheer=0,players=1,turn=0,res=[],total=get('total',0),glove=get('glove',0),top10=get('top',[]);
+// ნეონი და მაყურებლები
+const neon=(c,w,h,x,y)=>add(box(w,h,.03),new THREE.MeshBasicMaterial({color:c}),x,y,-.82);
+neon('#ff2bd6',3,.04,-.9,2.95);neon('#27e0ff',.04,2.2,-2.4,1.85);neon('#27e0ff',.04,2.2,.6,1.85);
+const sc=document.createElement('canvas');sc.width=512;sc.height=96;const g=sc.getContext('2d');g.font='900 64px sans-serif';g.textAlign='center';g.shadowColor='#ff2bd6';g.shadowBlur=18;g.fillStyle='#fff';g.fillText('PUNCH HARD',256,70);
+add(new THREE.PlaneGeometry(1.2,.23),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true}),-.25,2.78,-.8);
+const fans=[];for(let i=0;i<11;i++){const f=new THREE.Group();f.position.set(-2.5+i*.3,0,-.65+(i%2)*.15);S.add(f);const c='hsl('+i*67%360+',55%,45%)';add(new THREE.CylinderGeometry(.09,.12,.7),c,0,.35,0,f);add(ball(.1),'#d8a47f',0,.82,0,f);fans.push(f)}
+// ხელთათმანები
+const G=[['#d9293c',0,'წითელი'],['#2563eb',2000,'ლურჯი'],['#16a34a',5000,'მწვანე'],['#ffc83d',10000,'ოქროს']];
+if(!G[glove]||total<G[glove][1])glove=0;
+const gm=mat(G[glove][0]),hands=['handR','handL'].map(n=>[n,add(ball(.11),gm,0,-5,0)]);
+// ნაპერწკლები
+const sparks=[];for(let i=0;i<40;i++){const m=add(box(.05,.05,.05),new THREE.MeshBasicMaterial({color:i%2?'#ffc83d':'#ff5a36'}),0,-5,0);sparks.push({m,v:V(0,0,0),t:0})}
+const flash=document.createElement('div');flash.style.cssText='position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s';ring.append(flash);
+const oldBody=body;body=function(){
+ oldBody();
+ if(man)for(const[n,m]of hands)man.bones[n].getWorldPosition(m.position);
+ for(const s of sparks)if(s.t>0){s.t--;s.v.y-=.004;s.m.position.add(s.v);if(!s.t)s.m.position.y=-5}
+ fans.forEach((f,i)=>f.position.y=cheer>0?Math.abs(Math.sin(performance.now()/90+i))*.18:Math.sin(performance.now()/500+i)*.015);
+ cheer--;zoom*=.93;cam.position.lerp(look,zoom);
+};
+function noise(d,v){try{const n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),q=ac.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=900;q.gain.value=v;s.connect(f).connect(q).connect(ac.destination);s.start()}catch(e){}}
+window.impact=async()=>{
+ zoom=.16;flash.style.transition='none';flash.style.opacity=.7;
+ sparks.forEach(s=>{s.t=25+Math.random()*15|0;s.m.position.set(.45,kind==='upper'?1.75:1.5,.1);s.v.set((Math.random()-.6)*.1,(Math.random()-.3)*.1,(Math.random()-.5)*.1)});
+ beep(45,.5,'sine',.9);noise(.12,1.5);
+ await wait(130);flash.style.transition='opacity .25s';flash.style.opacity=0;
+};
+window.setKind=(dx,dy)=>{kind=Math.abs(dx)>Math.abs(dy)*.45?'hook':dy>ring.clientHeight*.45?'upper':'hit';return kind};
+// ღილაკები
+const bar=document.createElement('div');bar.style.cssText='position:absolute;right:6px;top:44px;display:flex;flex-direction:column;gap:6px;z-index:2';ring.append(bar);
+const mk=f=>{const b=document.createElement('button');b.style.cssText='font-size:14px;padding:8px 12px;margin:0;box-shadow:none;background:#2c2f5e;color:#fff6e3';b.onpointerdown=e=>e.stopPropagation();b.onclick=()=>{if(state==='idle')f()};bar.append(b);return b};
+const pb=mk(()=>{players=players%4+1;turn=0;res=[];label()}),gb=mk(()=>{do glove=(glove+1)%G.length;while(total<G[glove][1]);put('glove',glove);gm.color.set(G[glove][0]);label()}),tb=mk(()=>{const n=G.find(x=>x[1]>total);$('msg').style.whiteSpace='pre-line';$('msg').textContent='ტოპ 10\n'+(top10.map((s,i)=>i+1+'. '+s).join('\n')||'ჯერ ცარიელია')+'\n\nჯამი: '+total+(n?'\n'+n[2]+' ხელთათმანი: '+n[1]:'')});
+function label(){pb.textContent='👥 '+players;gb.textContent='🥊 '+G[glove][2];tb.textContent='🏆';if(players>1&&state==='idle'){$('msg').textContent='მოთამაშე '+(turn+1)+'-ის რიგია';$('start').textContent='დაწყება'}}
+label();
+const oldDone=done;done=function(s){
+ oldDone(s);
+ const before=total;total+=s;put('total',total);top10=[...top10,s].sort((a,b)=>b-a).slice(0,10);put('top',top10);
+ if(s>550){cheer=150;noise(1.6,.6)}
+ let m=$('msg').textContent;const u=G.find(x=>x[1]>before&&x[1]<=total);if(u)m+=' 🔓 '+u[2]+' ხელთათმანი!';
+ m=({hit:'პირდაპირი',hook:'ჰუკი',upper:'აპერკოტი'})[kind]+': '+m;
+ if(players>1){res[turn]=s;turn++;
+  if(turn<players)m+=' შემდეგი: მოთამაშე '+(turn+1);
+  else{const best=Math.max(...res);m='🏆 გაიმარჯვა: მოთამაშე '+res.map((v,i)=>v===best?i+1:0).filter(Boolean).join(', ')+' ('+best+')';turn=0;res=[]}
+  $('start').textContent='შემდეგი დარტყმა'}
+ $('msg').textContent=m;
+};

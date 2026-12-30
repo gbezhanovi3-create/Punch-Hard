@@ -36,8 +36,7 @@ button:disabled{opacity:.35}
 <button id="start">დაწყება</button>
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
-<script src="models.js"></script>
-<script>
+<script type="text/game" id="game">
 const $=id=>document.getElementById(id),ring=$('ring');
 if(!window.THREE){$('msg').textContent='3D ვერ ჩაიტვირთა. შეამოწმე ინტერნეტი და თავიდან გახსენი.';throw 0}
 let state='idle',pts=[],best=0,ac,shake=0,bagTo=2.3,bagA=2.3,bagV=0;
@@ -119,7 +118,7 @@ function pose(name,ms){
   const from=[...cur],to=P[name],id=++tid,t0=performance.now();
   return new Promise(res=>(function f(){
     if(id!==tid)return;
-    const k=Math.min(1,(performance.now()-t0)/ms),e=name==='hit'?k*k:k*(2-k);
+    const k=Math.min(1,(performance.now()-t0)/ms),e=to!==P.idle&&to!==P.wind?k*k:k*(2-k);
     cur=from.map((v,i)=>v+(to[i]-v)*e);
     k<1?requestAnimationFrame(f):res();
   })());
@@ -162,7 +161,8 @@ async function punch(e,pw){
   const a=pts.find(p=>e.timeStamp-p.timeStamp<90),ref=a&&a!==e?a:pts[pts.length-2];
   const speed=(ref.clientY-e.clientY)/Math.max(8,e.timeStamp-ref.timeStamp)/ring.clientHeight*1000;
   const final=Math.max(1,Math.min(999,Math.round(999*(1-Math.exp(-speed/3.2))*pw+Math.random()*30-15)));
-  await pose('wind',150);await pose('hit',130);
+  const k=setKind(e.clientX-pts[0].clientX,pts[0].clientY-e.clientY+Math.max(0,...pts.map(p=>p.clientY-pts[0].clientY)));
+  await pose('wind',150);await pose(k,130);await impact();
   bagTo=2.3;bagV=.4;shake=.05+final/6000;
   beep(70,.35,'sine',.6);beep(140,.12);navigator.vibrate&&navigator.vibrate(60+final/5);
   setTimeout(()=>pose('idle',500),700);
@@ -179,6 +179,13 @@ function done(s){
   if(s>best){best=s;showBest();m+=' ახალი რეკორდი!';try{localStorage.setItem('best',s)}catch(e){}[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*130))}
   $('msg').textContent=m;state='idle';$('start').disabled=false;$('start').textContent='კიდევ ერთხელ';
 }
+</script>
+<div id="load" style="position:fixed;inset:0;z-index:9;background:#14163a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px"><b>იტვირთება… <span id="pc">0%</span></b><progress id="pg" max="100" value="0" style="width:70%"></progress></div>
+<script>
+const x=new XMLHttpRequest();x.open('GET','models.js');
+x.onprogress=e=>{const p=Math.min(99,Math.round(e.loaded/(e.lengthComputable?e.total:8335540)*100));pg.value=p;pc.textContent=p+'%'};
+x.onload=()=>{if(x.status>=400)return x.onerror();const run=(t,src)=>{const s=document.createElement('script');src?s.src=src:s.textContent=t;document.body.append(s)};run(x.responseText);run(game.textContent);run('', 'extras.js');document.getElementById('load').remove()};
+x.onerror=()=>pc.textContent='ვერ ჩაიტვირთა, თავიდან გახსენი';x.send();
 </script>
 </body>
 </html>
