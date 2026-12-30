@@ -21,6 +21,12 @@ button:disabled{opacity:.35}
 #pick button{font-size:15px;padding:8px 14px;margin:0;box-shadow:none;background:#2c2f5e;color:#fff6e3}
 #pick button[aria-pressed="true"]{background:#d9293c}
 </style>
+link rel="manifest" href="manifest.json">
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
 </head>
 <body>
 <main id="ring"><p id="msg" aria-live="polite">დააჭირე „დაწყებას“</p><p id="best"></p></main>
