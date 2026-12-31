@@ -10,13 +10,19 @@ const fans=[];for(let i=0;i<11;i++){const f=new THREE.Group();f.position.set(-2.
 // ხელთათმანები
 const G=[['#d9293c',0,'წითელი'],['#2563eb',2000,'ლურჯი'],['#16a34a',5000,'მწვანე'],['#ffc83d',10000,'ოქროს']];
 if(!G[glove]||total<G[glove][1])glove=0;
-const gm=mat(G[glove][0]),hands=['handR','handL'].map(n=>[n,add(ball(.11),gm,0,-5,0)]);
+const gm=pbr(G[glove][0],.1,.34),lace=pbr('#f1ead8',0,.7),cuff=pbr('#17171c',0,.6);
+function makeGlove(){const o=new THREE.Group();S.add(o);
+ add(ball(.092),gm,0,.075,0,o).scale.set(1,1.18,.9);add(ball(.042),gm,.062,.045,.035,o).scale.set(1,1.5,1);
+ add(new THREE.CylinderGeometry(.062,.052,.11,20),cuff,0,-.045,0,o);
+ for(const y of[-.015,-.07])add(new THREE.TorusGeometry(.06,.008,8,24),y<-.05?gm:lace,0,y,0,o).rotation.x=Math.PI/2;return o}
+const hands=['R','L'].map(n=>[n,makeGlove(),blob(0,0,.34,.22,.5)]);
 // ნაპერწკლები
 const sparks=[];for(let i=0;i<40;i++){const m=add(box(.05,.05,.05),new THREE.MeshBasicMaterial({color:i%2?'#ffc83d':'#ff5a36'}),0,-5,0);sparks.push({m,v:V(0,0,0),t:0})}
 const flash=document.createElement('div');flash.style.cssText='position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s';ring.append(flash);
 const oldBody=body;body=function(){
  oldBody();
- if(man)for(const[n,m]of hands)man.bones[n].getWorldPosition(m.position);
+ if(man)for(const[n,m,sh]of hands){const h=man.bones['hand'+n];h.getWorldPosition(m.position);const d=m.position.clone().sub(man.bones['foreArm'+n].getWorldPosition(V(0,0,0))).normalize();m.quaternion.setFromUnitVectors(up,d);
+  const f=man.bones['foot'+n].getWorldPosition(V(0,0,0));sh.position.set(f.x+.05,.006,f.z);sh.material.opacity=Math.max(0,.65-lift)}
  for(const s of sparks)if(s.t>0){s.t--;s.v.y-=.004;s.m.position.add(s.v);if(!s.t)s.m.position.y=-5}
  fans.forEach((f,i)=>f.position.y=cheer>0?Math.abs(Math.sin(performance.now()/90+i))*.18:Math.sin(performance.now()/500+i)*.015);
  cheer--;zoom*=.93;cam.position.lerp(look,zoom);
