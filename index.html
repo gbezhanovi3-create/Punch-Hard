@@ -71,10 +71,15 @@ add(ball(.23),'#8b1e2b',0,-.6,0,bag).scale.set(1,1.3,1);
 
 // hip, chest, head, kneeF, footF, kneeB, footB, elbowP, fistP, elbowL, fistL, (shoulder x)
 const P={
-idle:[-.6,.92,-.55,1.38,-.5,1.72,-.38,.5,-.3,.07,-.84,.5,-.95,.07,-.55,1.12,-.27,1.4,-.3,1.18,-.1,1.45,-.62,-.45],
+idle:[-.6,.87,-.53,1.33,-.47,1.67,-.39,.48,-.37,.07,-.73,.47,-.83,.07,-.55,1.12,-.27,1.4,-.3,1.18,-.1,1.45,-.62,-.45],
 wind:[-.75,.86,-.9,1.27,-.95,1.61,-.45,.5,-.3,.07,-1.02,.48,-.98,.07,-1.3,1.25,-1.22,1.6,-.55,1.25,-.3,1.4,-1.08,-.7],
 hit:[-.35,.89,-.1,1.34,0,1.67,-.08,.5,-.02,.07,-.68,.46,-.98,.07,.42,1.38,.8,1.43,-.4,1.1,-.22,1.35,.02,-.3]};
-let cur=[...P.idle],tid=0;
+let cur=[...P.idle],tid=0,spin=0,lift=0;
+P.load=[-.68,.74,-.55,1.17,-.45,1.5,-.35,.45,-.32,.07,-.85,.4,-.9,.07,-.7,1.05,-.4,1.15,-.5,.95,-.25,1.05,-.6,-.45];
+P.chamber=[-.4,1,-.52,1.45,-.53,1.78,-.05,1.12,-.22,.78,-.45,.62,-.7,.45,-.8,1.3,-.95,1.05,-.2,1.3,-.1,1.55,-.68,-.34];
+P.kick=[-0.06,1.08,-0.39,1.39,-0.54,1.7,0.33,1.27,0.71,1.5,-0.14,0.68,-0.46,0.55,-0.74,1.25,-0.99,1.05,-0.29,1.55,-0.04,1.75,-0.56,-0.22];
+function tween(to,sp,li,ms){const from=[...cur],s0=spin,l0=lift,id=++tid,t0=performance.now();return new Promise(res=>(function f(){if(id!==tid)return;const k=Math.min(1,(performance.now()-t0)/ms),e=k*k*(3-2*k);cur=from.map((v,i)=>v+(to[i]-v)*e);spin=s0+(sp-s0)*e;lift=l0+(li-l0)*e;k<1?requestAnimationFrame(f):res()})())}
+async function kick(){spin=0;await tween(P.load,-.5,0,220);await tween(P.chamber,Math.PI*1.3,.4,260);await tween(P.kick,Math.PI*2,.48,150);setTimeout(()=>tween(P.idle,Math.PI*2,0,420),150)}
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),up=V(0,1,0);
 function stretch(m,a,b){const d=b.clone().sub(a),l=d.length();m.position.copy(a).addScaledVector(d,.5);m.scale.y=l;m.quaternion.setFromUnitVectors(up,d.normalize())}
 // მოდელები
@@ -86,33 +91,44 @@ function load(k){
   new THREE.GLTFLoader().parse(bytes(MODELS[k].glb),'',g=>{
     const root=new THREE.Group(),bones={},rest={};root.add(g.scene);root.scale.setScalar(1.95);root.rotation.y=Math.PI/2;
     const map=new THREE.TextureLoader().load(MODELS[k].tex);map.flipY=false;
-    g.scene.traverse(o=>{if(o.isBone||o.name&&!o.isMesh)bones[o.name]=o;if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.material=new THREE.MeshStandardMaterial({map,skinning:true,roughness:.75});o.castShadow=true;o.frustumCulled=false}});
+    g.scene.traverse(o=>{if(o.isBone||o.name&&!o.isMesh)bones[o.name]=o;if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.material=new THREE.MeshStandardMaterial({map,skinning:true,roughness:.75});jeans(o);o.castShadow=true;o.frustumCulled=false}});
     root.updateMatrixWorld(true);
     for(const n in bones){const o=bones[n];rest[n]={q:o.getWorldQuaternion(new THREE.Quaternion()),p:o.getWorldPosition(V(0,0,0))}}
     cache[k]={root,bones,rest,ankle:rest.footR.p.y+.975};show(k);
   },()=>$('msg').textContent='მოდელი ვერ ჩაიტვირთა.');
 }
+function jeans(o){
+  const si=o.geometry.attributes.skinIndex,sw=o.geometry.attributes.skinWeight;if(!si||!o.skeleton)return;
+  const a=new Float32Array(si.count);
+  for(let i=0;i<si.count;i++)for(const c of 'XYZW'){const b=o.skeleton.bones[si['get'+c](i)];if(b&&/^(hips|thigh|shin)/.test(b.name))a[i]+=sw['get'+c](i)}
+  o.geometry.setAttribute('jeans',new THREE.BufferAttribute(a,1));
+  o.material.onBeforeCompile=h=>{
+    h.vertexShader='attribute float jeans;varying float vJ;varying vec3 vR;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvJ=jeans;vR=position;');
+    h.fragmentShader='varying float vJ;varying vec3 vR;\n'+h.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vJ>.55){float l=dot(diffuseColor.rgb,vec3(.33));float n=fract(sin(dot(floor(vR*260.),vec3(12.9,78.2,37.7)))*43758.5);diffuseColor.rgb=vec3(.11,.22,.42)*(.85+.25*l+.22*n);}');
+  };
+}
 function show(k){if(man)S.remove(man.root);man=cache[k];S.add(man.root)}
+const Q=new THREE.Quaternion();
 function aim(n,child,dir){
-  const {bones,rest}=man,o=bones[n],from=rest[child].p.clone().sub(rest[n].p).normalize();
-  const q=new THREE.Quaternion().setFromUnitVectors(from,dir.clone().normalize()).multiply(rest[n].q);
+  const {bones,rest}=man,o=bones[n],from=rest[child].p.clone().sub(rest[n].p).normalize().applyQuaternion(Q);
+  const q=new THREE.Quaternion().setFromUnitVectors(from,dir.clone().normalize()).multiply(Q).multiply(rest[n].q);
   o.quaternion.copy(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));o.updateMatrixWorld(true);
 }
 function body(){
   if(!man)return;
-  const v=(i,z)=>V(cur[i*2],cur[i*2+1],z),{root,bones}=man;
+  Q.setFromAxisAngle(up,spin);const turnV=(x,y,z)=>V(x-cur[0],y,z).applyQuaternion(Q).add(V(cur[0],0,0)),v=(i,z)=>turnV(cur[i*2],cur[i*2+1],z),{root,bones}=man;
   const hip=v(0,0),ch=v(1,0),hd=v(2,0),spine=ch.clone().sub(hip);
   root.position.set(cur[0]-.2,0,0);root.updateMatrixWorld(true);
   aim('hips','chest',spine);aim('chest','head',hd.clone().sub(hip));
   [['R',3,4,.17,7,8,.45,.14,22,.25],['L',5,6,-.17,9,10,-.45,-.12,23,-.25]].forEach(([s,k,f,z,el,fs,ez,fz,sx,sz])=>{
-    const kn=v(k,z),ft=v(f,z),sh=V(cur[sx],ch.y,sz),elb=v(el,ez),hand=v(fs,fz);
+    const kn=v(k,z),ft=v(f,z),sh=turnV(cur[sx],ch.y,sz),elb=v(el,ez),hand=v(fs,fz);
     aim('thigh'+s,'shin'+s,kn.clone().sub(hip));aim('shin'+s,'foot'+s,ft.clone().sub(kn));
-    const foot=bones['foot'+s];foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(root.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up,-Math.PI/2)).multiply(man.rest['foot'+s].q)));
+    const foot=bones['foot'+s];foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(Q.clone().multiply(root.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up,-Math.PI/2)).multiply(man.rest['foot'+s].q))));
     aim('upperArm'+s,'foreArm'+s,elb.clone().sub(sh));aim('foreArm'+s,'hand'+s,hand.clone().sub(elb));
   });
   root.updateMatrixWorld(true);
   const low=Math.min(bones.footR.getWorldPosition(V(0,0,0)).y,bones.footL.getWorldPosition(V(0,0,0)).y);
-  root.position.y+=man.ankle-low;
+  root.position.y+=man.ankle-low+lift;
 }
 function pose(name,ms){
   const from=[...cur],to=P[name],id=++tid,t0=performance.now();
@@ -123,15 +139,17 @@ function pose(name,ms){
     k<1?requestAnimationFrame(f):res();
   })());
 }
+let dist=6,yaw=-.29,pitch=.17,drag=null;
 function resize(){
   const w=ring.clientWidth,h=ring.clientHeight,t=Math.tan(Math.PI/10);
   R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
-  eye.set(-.3,.18,1).normalize().multiplyScalar(Math.max(3/(2*t*cam.aspect),3.2/(2*t))).add(look);
+  dist=Math.max(3/(2*t*cam.aspect),3.2/(2*t));
 }
 window.onresize=resize;resize();
 (function loop(){
   bagV=(bagV+(bagTo-bagA)*.035)*.82;bagA+=bagV;bag.rotation.z=bagA;
-  body();cam.position.copy(eye);
+  body();eye.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist).add(look);cam.position.copy(eye);
+  for(const o of S.children)if(o.position.z<-.6)o.visible=eye.z>-.9;
   cam.position.x+=(Math.random()-.5)*shake;cam.position.y+=(Math.random()-.5)*shake;shake*=.88;
   cam.lookAt(look);R.render(S,cam);requestAnimationFrame(loop);
 })();
@@ -146,8 +164,11 @@ $('start').onclick=()=>{
   state='ready';$('start').disabled=true;score(0);bagTo=0;
   $('msg').textContent='ჩამოსწიე თითი ქვემოთ, მერე სწრაფად აუსვი ზემოთ!';beep(660,.15);
 };
-ring.onpointerdown=e=>{if(state==='ready'){ring.setPointerCapture(e.pointerId);pts=[e]}};
+ring.style.touchAction='none';
+ring.ondblclick=()=>{yaw=-.29;pitch=.17};
+ring.onpointerdown=e=>{if(e.target.closest('button'))return;if(state!=='ready'){ring.setPointerCapture(e.pointerId);drag=e}else{ring.setPointerCapture(e.pointerId);pts=[e]}};
 ring.onpointermove=e=>{
+  if(drag){yaw-=(e.clientX-drag.clientX)*.009;pitch=Math.max(.02,Math.min(1.35,pitch+(e.clientY-drag.clientY)*.006));drag=e;return}
   if(state!=='ready'||!pts.length)return;
   pts.push(e);
   let low=0;pts.forEach((p,i)=>{if(p.clientY>=pts[low].clientY)low=i});
@@ -155,14 +176,14 @@ ring.onpointermove=e=>{
   if(pts[low].clientY-e.clientY>70){pts=pts.slice(low);punch(e,.75+.25*pull)}
   else{tid++;cur=P.idle.map((v,i)=>v+(P.wind[i]-v)*pull)}
 };
-ring.onpointerup=ring.onpointercancel=()=>{pts=[];if(state==='ready')pose('idle',300)};
+ring.onpointerup=ring.onpointercancel=()=>{drag=null;pts=[];if(state==='ready')pose('idle',300)};
 async function punch(e,pw){
   state='busy';$('msg').textContent='';
   const a=pts.find(p=>e.timeStamp-p.timeStamp<90),ref=a&&a!==e?a:pts[pts.length-2];
   const speed=(ref.clientY-e.clientY)/Math.max(8,e.timeStamp-ref.timeStamp)/ring.clientHeight*1000;
   const final=Math.max(1,Math.min(999,Math.round(999*(1-Math.exp(-speed/3.2))*pw+Math.random()*30-15)));
   const k=setKind(e.clientX-pts[0].clientX,pts[0].clientY-e.clientY+Math.max(0,...pts.map(p=>p.clientY-pts[0].clientY)));
-  await pose('wind',150);await pose(k,130);await impact();
+  if(k==='kick')await kick();else{await pose('wind',150);await pose(k,130)}await impact();
   bagTo=2.3;bagV=.4;shake=.05+final/6000;
   beep(70,.35,'sine',.6);beep(140,.12);navigator.vibrate&&navigator.vibrate(60+final/5);
   setTimeout(()=>pose('idle',500),700);
