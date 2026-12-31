@@ -30,7 +30,7 @@ window.impact=async()=>{
 };
 window.setKind=(dx,dy)=>{kind=Math.abs(dx)>Math.abs(dy)*.45?'hook':dy>ring.clientHeight*.45?'upper':'hit';return kind};
 // ღილაკები
-const bar=document.createElement('div');bar.style.cssText='position:absolute;right:6px;top:44px;display:flex;flex-direction:column;gap:6px;z-index:2';ring.append(bar);
+const bar=document.createElement('div');bar.style.cssText='display:flex;gap:6px;padding:6px 6px 0;flex-wrap:wrap;justify-content:center';document.body.insertBefore(bar,$('pick'));
 const mk=f=>{const b=document.createElement('button');b.style.cssText='font-size:14px;padding:8px 12px;margin:0;box-shadow:none;background:#2c2f5e;color:#fff6e3';b.onpointerdown=e=>e.stopPropagation();b.onclick=()=>{if(state==='idle')f()};bar.append(b);return b};
 const pb=mk(()=>{players=players%4+1;turn=0;res=[];label()}),gb=mk(()=>{do glove=(glove+1)%G.length;while(total<G[glove][1]);put('glove',glove);gm.color.set(G[glove][0]);label()}),tb=mk(()=>{const n=G.find(x=>x[1]>total);$('msg').style.whiteSpace='pre-line';$('msg').textContent='ტოპ 10\n'+(top10.map((s,i)=>i+1+'. '+s).join('\n')||'ჯერ ცარიელია')+'\n\nჯამი: '+total+(n?'\n'+n[2]+' ხელთათმანი: '+n[1]:'')});
 function label(){pb.textContent='👥 '+players;gb.textContent='🥊 '+G[glove][2];tb.textContent='🏆';if(players>1&&state==='idle'){$('msg').textContent='მოთამაშე '+(turn+1)+'-ის რიგია';$('start').textContent='დაწყება'}}
@@ -47,3 +47,36 @@ const oldDone=done;done=function(s){
   $('start').textContent='შემდეგი დარტყმა'}
  $('msg').textContent=m;
 };
+// მეგობარი სხვა ტელეფონიდან
+const vs=document.createElement('div');vs.style.cssText='font-size:15px;padding:4px 8px;text-align:center';document.body.insertBefore(vs,$('pick'));
+let peer,conn,mine=null,theirs=null,wins=[0,0];
+const say=t=>vs.textContent=t;
+function round(){
+ if(!conn)return;
+ if(mine!==null&&theirs!==null){if(mine>theirs)wins[0]++;else if(theirs>mine)wins[1]++;
+  say((mine>theirs?'🏆 მოიგე! ':mine<theirs?'წააგე. ':'ფრე! ')+mine+' : '+theirs+'  (ანგარიში '+wins.join(' : ')+')');mine=theirs=null}
+ else say(mine!==null?'შენ: '+mine+'. ელოდე მეგობარს…':theirs!==null?'მეგობარი: '+theirs+'. შენი ჯერია!':'✅ მეგობარი შემოვიდა. დაარტყით!');
+}
+function link(c){
+ if(conn&&conn.open){c.on('open',()=>c.close());return}
+ conn=c;players=1;turn=0;res=[];label();pb.hidden=true;
+ c.on('open',round);
+ c.on('data',d=>{if(d&&Number.isFinite(d.s)){theirs=Math.max(0,Math.min(999,Math.round(d.s)));round()}});
+ c.on('close',()=>{conn=null;mine=theirs=null;pb.hidden=false;say('მეგობარი გავიდა.')});
+}
+function start(room){
+ say('უკავშირდება…');
+ peer=new Peer(window.PEER_OPTS);
+ peer.on('error',e=>{console.log('PEERERR',e.type,e.message);say('კავშირი ვერ მოხერხდა. სცადე თავიდან.');peer.destroy();peer=null;conn=null;pb.hidden=false});
+ peer.on('connection',link);
+ peer.on('open',id=>{if(room)link(peer.connect(room,{reliable:true}));else invite(id)});
+}
+async function invite(id){
+ const url=location.origin+location.pathname+'?room='+id;
+ say('გაუგზავნე ბმული მეგობარს და ნუ დახურავ თამაშს.');
+ try{await navigator.share({title:'Punch Hard',text:'მეთამაშე!',url})}catch(e){try{await navigator.clipboard.writeText(url);say('ბმული დაკოპირდა, გაუგზავნე მეგობარს.')}catch(e2){say(url)}}
+}
+mk(()=>{if(conn)return;peer&&peer.open?invite(peer.id):peer||start()}).textContent='📨 მოწვევა';
+const prevDone=done;done=function(s){prevDone(s);if(conn&&conn.open){conn.send({s});mine=s;round()}};
+const room=new URLSearchParams(location.search).get('room');if(room)start(room);
+ring.style.overflow='hidden';new ResizeObserver(resize).observe(ring);

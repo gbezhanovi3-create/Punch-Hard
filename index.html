@@ -184,7 +184,7 @@ function done(s){
 <script>
 const x=new XMLHttpRequest();x.open('GET','models.js');
 x.onprogress=e=>{const p=Math.min(99,Math.round(e.loaded/(e.lengthComputable?e.total:8335540)*100));pg.value=p;pc.textContent=p+'%'};
-x.onload=()=>{if(x.status>=400)return x.onerror();const run=(t,src)=>{const s=document.createElement('script');src?s.src=src:s.textContent=t;document.body.append(s)};run(x.responseText);run(game.textContent);run('', 'extras.js');document.getElementById('load').remove()};
+x.onload=()=>{if(x.status>=400)return x.onerror();const run=(t,src)=>{const s=document.createElement('script');src?s.src=src:s.textContent=t;document.body.append(s)};run(x.responseText);run(game.textContent);const l=document.createElement('script');l.src='peerjs.min.js';l.async=false;document.body.append(l);const q=document.createElement('script');q.src='extras.js';q.async=false;document.body.append(q);document.getElementById('load').remove()};
 x.onerror=()=>pc.textContent='ვერ ჩაიტვირთა, თავიდან გახსენი';x.send();
 </script>
 </body>
